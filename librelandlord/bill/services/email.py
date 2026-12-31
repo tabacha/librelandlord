@@ -30,6 +30,16 @@ def get_recipient_email(email: str) -> str:
     return email
 
 
+def is_month_after_move_in(renter: Renter, heating_info: HeatingInfo) -> bool:
+    """
+    Returns True only if the renter had already moved in on the first day of the month.
+
+    A partial move-in month is excluded, because its values include consumption
+    from before the move-in. The PDF/JSON (get_heating_info_context) uses the same rule.
+    """
+    return date(heating_info.year, heating_info.month, 1) >= renter.move_in_date
+
+
 def send_heating_info_email(renter: Renter, heating_infos: list) -> bool:
     """
     Sends an email with the heating info link to a renter.
@@ -47,6 +57,11 @@ def send_heating_info_email(renter: Renter, heating_infos: list) -> bool:
 
     if not renter.wants_heating_info:
         logger.info(f"Renter {renter} has unsubscribed from heating info.")
+        return False
+
+    # Safety net: never notify a renter about months before their move-in
+    if not heating_infos or not all(is_month_after_move_in(renter, hi) for hi in heating_infos):
+        logger.error(f"Refusing to send heating info to {renter}: no months or months before move-in.")
         return False
 
     site_url = getattr(settings, 'SITE_URL', '')
@@ -137,6 +152,8 @@ def send_heating_info_emails() -> dict:
     and sends only one email per renter. On success, all affected HeatingInfo
     entries are marked as sent=True.
 
+    Months before the renter's move-in never trigger an email and stay unsent.
+
     Returns:
         dict with 'sent', 'skipped', 'errors' lists
     """
@@ -179,7 +196,7 @@ def send_heating_info_emails() -> dict:
             wants_heating_info=True
         ).exclude(
             email=''
-        )
+        ).order_by('move_in_date', 'id')
 
         # Only renters who haven't moved out yet
         active_renters = [
@@ -194,15 +211,25 @@ def send_heating_info_emails() -> dict:
             })
             continue
 
-        # Take the first active renter (usually there's only one)
-        renter = active_renters[0]
+        # Take the first active renter (usually there's only one) who already
+        # lived in the apartment during at least one of the unsent months
+        for renter in active_renters:
+            renter_heating_infos = [hi for hi in heating_infos if is_month_after_move_in(renter, hi)]
+            if renter_heating_infos:
+                break
+        else:
+            result['skipped'].append({
+                'apartment': str(apartment),
+                'reason': 'Only months before move-in of the active renter'
+            })
+            continue
 
-        success = send_heating_info_email(renter, heating_infos)
+        success = send_heating_info_email(renter, renter_heating_infos)
         if success:
             result['sent'].append({
                 'renter': str(renter),
                 'apartment': str(apartment),
-                'heating_info_count': len(heating_infos)
+                'heating_info_count': len(renter_heating_infos)
             })
         else:
             result['errors'].append({

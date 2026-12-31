@@ -9,7 +9,7 @@ import decimal
 import json
 
 from weasyprint import HTML
-from django_weasyprint.utils import django_url_fetcher
+from django_weasyprint.utils import DjangoURLFetcher
 
 from ..models import Renter, HeatingInfo, HeatingInfoTemplate, Landlord
 
@@ -197,7 +197,7 @@ def heating_info_pdf(request, id: int):
     # Generiere das PDF mit WeasyPrint
     # base_url und url_fetcher ermöglichen das Laden von statischen Dateien
     base_url = request.build_absolute_uri('/')
-    pdf = HTML(string=html, base_url=base_url, url_fetcher=django_url_fetcher).write_pdf()
+    pdf = HTML(string=html, base_url=base_url, url_fetcher=DjangoURLFetcher()).write_pdf()
 
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = 'inline; filename="heating_info.pdf"'
@@ -517,7 +517,7 @@ def heating_info_pdf_by_token(request, token: str):
     # Generiere das PDF mit WeasyPrint
     # base_url und url_fetcher ermöglichen das Laden von statischen Dateien
     base_url = request.build_absolute_uri('/')
-    pdf = HTML(string=html, base_url=base_url, url_fetcher=django_url_fetcher).write_pdf()
+    pdf = HTML(string=html, base_url=base_url, url_fetcher=DjangoURLFetcher()).write_pdf()
 
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = 'inline; filename="heating_info.pdf"'

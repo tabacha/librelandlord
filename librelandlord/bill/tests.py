@@ -90,3 +90,17 @@ class HeatingInfoMoveInTest(TestCase):
                 context = get_heating_info_context(None, renter.id)
                 self.assertEqual([e['date'].date() for e in context['heating']], [months_ago(1), months_ago(2)])
                 self.assertTrue(all(e['year_before'] is None for e in context['heating']))
+
+    def test_document_with_12_to_24_months(self):
+        """Vorjahreswerte nur, wenn der Monat vor einem Jahr auch vorhanden ist."""
+        renter = self.add_renter(months_ago(30))
+        for count in range(1, 25):
+            self.add_info(months_ago(count), kwh=count)
+            if count < 12:
+                continue
+            with self.subTest(count=count):
+                heating = get_heating_info_context(None, renter.id)['heating']
+                self.assertEqual([e['actual'] for e in heating], list(range(1, 13)))
+                self.assertEqual(
+                    [e['year_before'] for e in heating],
+                    [i + 12 if i + 12 <= count else None for i in range(1, 13)])

@@ -86,7 +86,7 @@ def get_heating_info_context(request, renter_id: int):
             heating_year_before = None
             water_year_before = None
             date = datetime(year=entry.year, month=entry.month, day=1)
-            if len(heating_info_entries) >= i+12:
+            if len(heating_info_entries) > i+12:
                 heating_year_before = heating_info_entries[i +
                                                            12].heating_energy_kwh
                 water_year_before = heating_info_entries[i +

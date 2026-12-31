@@ -13,6 +13,7 @@ services:
     environment:
       # Production Settings
       - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY muss in der .env gesetzt sein}
       - USE_OIDC_ONLY=True
 
       # Keycloak/UCS Konfiguration

@@ -20,6 +20,6 @@
   },
   "homepage": "https://github.com/tabacha/librelandlord#readme",
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.1.0"
+    "@fortawesome/fontawesome-free": "^7.3.1"
   }
 }

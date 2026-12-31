@@ -24,7 +24,7 @@ URLs:
 ```shell
 # .env Datei erstellen
 cp .env.production .env
-# -> KEYCLOAK_SERVER, OIDC_CLIENT_SECRET, ALLOWED_HOSTS anpassen
+# -> SECRET_KEY, KEYCLOAK_SERVER, OIDC_CLIENT_SECRET, ALLOWED_HOSTS anpassen
 
 # MariaDB Passwörter sicher konfigurieren
 echo "your-root-password" > secrets/mariadb_root_password.txt

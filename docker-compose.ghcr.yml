@@ -4,7 +4,7 @@
 
 services:
   mariadb:
-    image: mariadb:11.5
+    image: mariadb:11.8
     restart: unless-stopped
     secrets:
       - mariadb_root_password
@@ -14,10 +14,12 @@ services:
       - MARIADB_PASSWORD_FILE=/run/secrets/mariadb_password
       - MARIADB_DATABASE=${MYSQL_DATABASE:-librelandlord}
       - MARIADB_USER=${MYSQL_USER:-librelandlord}
+      # Systemtabellen beim Versionswechsel automatisch aktualisieren
+      - MARIADB_AUTO_UPGRADE=1
     volumes:
       - mariadb_data:/var/lib/mysql
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -37,6 +39,7 @@ services:
     environment:
       # Production Settings
       - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY muss in der .env gesetzt sein}
       - USE_OIDC_ONLY=True
 
       # Database Settings

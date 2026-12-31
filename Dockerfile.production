@@ -2,7 +2,7 @@
 # Für OIDC-only Deployment mit Multi-Stage Build
 
 # Build-Stage für Font Awesome
-FROM node:18-slim as fontawesome-builder
+FROM node:24-slim AS fontawesome-builder
 
 WORKDIR /build
 
@@ -89,7 +89,9 @@ RUN chown -R app:app /app
 USER app
 
 # Übersetzungen kompilieren, statische Dateien sammeln und komprimieren
-RUN python manage.py compilemessages && \
+# SECRET_KEY hier ist nur ein Platzhalter für den Build und landet nicht im Image-Environment
+RUN export SECRET_KEY=build-only-placeholder && \
+    python manage.py compilemessages && \
     python manage.py collectstatic --noinput && \
     python manage.py compress --force
 

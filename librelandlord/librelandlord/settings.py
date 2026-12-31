@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,11 +23,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'SECRET_KEY', 'django-insecure-91hd@)ha9oci=67*n3v^p%lai%8(t4t27iz@a)ey81pfi+4b$#')
+# Dieser Schlüssel ist öffentlich und nur für die lokale Entwicklung gedacht
+INSECURE_DEV_KEY = 'django-insecure-91hd@)ha9oci=67*n3v^p%lai%8(t4t27iz@a)ey81pfi+4b$#'
+SECRET_KEY = os.environ.get('SECRET_KEY') or INSECURE_DEV_KEY
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+
+if not DEBUG and SECRET_KEY == INSECURE_DEV_KEY:
+    raise ImproperlyConfigured(
+        "SECRET_KEY ist nicht gesetzt. Im Produktivbetrieb (DEBUG=False) muss ein eigener, "
+        "geheimer Schlüssel über die Umgebungsvariable SECRET_KEY gesetzt werden. Erzeugen mit: "
+        "python3 -c 'import secrets; print(secrets.token_urlsafe(50))'"
+    )
 
 ALLOWED_HOSTS = os.environ.get(
     'ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')

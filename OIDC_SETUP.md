@@ -21,6 +21,7 @@ export ALLOWED_HOSTS=localhost,127.0.0.1
 
 ```bash
 export DEBUG=False
+export SECRET_KEY=your-own-secret-key
 export USE_OIDC_ONLY=True
 export ALLOWED_HOSTS=your-domain.com
 export KEYCLOAK_SERVER=https://your-ucs-server.com

@@ -30,5 +30,14 @@ class Bill(models.Model):
         verbose_name=_("Show in tax overview"),
         help_text=_("If checked, this bill will appear in the tax overview for the landlord."))
 
+    # Nur bei dynamischen Rechnungen gesetzt (siehe DynamicBillRule), nicht in der Datenbank
+    dynamic_key = None
+    dynamic_description = ''
+
+    @property
+    def key(self):
+        """Eindeutiger Schlüssel, auch für nicht gespeicherte dynamische Rechnungen"""
+        return self.dynamic_key or self.pk
+
     def __str__(self):
         return f"{self.bill_date} {self.text} {self.value}"

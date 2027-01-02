@@ -1,6 +1,6 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.core.validators import MinValueValidator, MaxValueValidator
 from datetime import date
 from typing import List, NamedTuple, Dict, Optional
@@ -46,6 +46,43 @@ class AccountPeriod(models.Model):
         total_bill_count: int
         cost_center_count: int
 
+    def get_all_bills(self, cost_center: 'CostCenter' = None, _active_rules=()) -> List['Bill']:
+        """
+        Liefert alle Rechnungen dieser AccountPeriod: gespeicherte und dynamisch berechnete.
+
+        Eine DynamicBillRule greift nur, wenn ihre Ziel-Kostenstelle in dieser AccountPeriod
+        mindestens eine gespeicherte Rechnung hat.
+
+        Args:
+            cost_center: Optional - nur Rechnungen dieses CostCenters
+            _active_rules: Intern - IDs der gerade berechneten Regeln (Schutz vor Zirkelbezügen)
+
+        Returns:
+            Liste von Bills, sortiert nach CostCenter-Text und Rechnungsdatum
+
+        Raises:
+            ValueError: Wenn eine dynamische Rechnung nicht berechnet werden kann
+        """
+        from .bill import Bill
+        from .dynamic_bill_rule import DynamicBillRule
+
+        stored_bills = Bill.objects.filter(account_period=self).select_related('cost_center', 'account_period')
+        if cost_center is not None:
+            stored_bills = stored_bills.filter(cost_center=cost_center)
+        bills = list(stored_bills)
+
+        rules = DynamicBillRule.objects.filter(
+            Q(last_billing_year__isnull=True) | Q(last_billing_year__gte=self.billing_year),
+            first_billing_year__lte=self.billing_year,
+            target_cost_center__in={bill.cost_center_id for bill in bills},
+        ).select_related('target_cost_center', 'source_contribution__cost_center',
+                         'source_contribution__consumption_calc')
+        for rule in rules:
+            bills.extend(rule.build_bills(self, _active_rules=_active_rules))
+
+        bills.sort(key=lambda bill: (bill.cost_center.text, bill.bill_date))
+        return bills
+
     def calculate_bills_by_cost_center(self) -> AccountPeriodCalculation:
         """
         Berechnet alle Rechnungen dieser AccountPeriod, gruppiert nach CostCenter.
@@ -56,15 +93,10 @@ class AccountPeriod(models.Model):
         Returns:
             AccountPeriodCalculation mit allen Details der Berechnung
         """
-        from .bill import Bill
-        from .cost_center import CostCenter
+        # Alle Bills für diese AccountPeriod holen, inklusive dynamischer Rechnungen
+        bills = self.get_all_bills()
 
-        # Alle Bills für diese AccountPeriod holen
-        bills = Bill.objects.filter(
-            account_period=self
-        ).select_related('cost_center').order_by('cost_center__text', 'bill_date')
-
-        if not bills.exists():
+        if not bills:
             return self.AccountPeriodCalculation(
                 account_period=self,
                 cost_center_summaries=[],
@@ -186,16 +218,7 @@ class AccountPeriod(models.Model):
         Returns:
             Gesamtsumme als Decimal
         """
-        from .bill import Bill
-
-        total = Bill.objects.filter(
-            account_period=self,
-            cost_center=cost_center
-        ).aggregate(
-            total=Sum('value')
-        )['total']
-
-        return Decimal(str(total)) if total else Decimal('0.00')
+        return sum((bill.value for bill in self.get_all_bills(cost_center=cost_center)), Decimal('0.00'))
 
     def get_bills_in_date_range(self, start_date: date = None, end_date: date = None):
         """

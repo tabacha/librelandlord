@@ -2,24 +2,30 @@
 .git
 .gitignore
 
+# Muster ohne **/ gelten nur im Hauptverzeichnis, nicht in librelandlord/
+
 # Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.so
 .Python
 env/
 venv/
-.venv/
+**/.venv/
 ENV/
 env.bak/
 venv.bak/
 
 # Django
-*.log
-local_settings.py
-db.sqlite3-journal
-media/
+**/*.log
+**/local_settings.py
+**/media/
+librelandlord/staticfiles/
+
+# Lokale Datenbanken und Zugangsdaten dürfen nie ins Image
+**/*.sqlite3*
+secrets/
 
 # Development
 .env

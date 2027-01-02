@@ -14,54 +14,48 @@ RUN npm install
 COPY build-fontawesome.sh ./
 RUN chmod +x build-fontawesome.sh && ./build-fontawesome.sh
 
-# Production-Stage
-FROM python:3.14-slim
-
-# Metadata für Container Registry
-LABEL org.opencontainers.image.title="LibreLandlord"
-LABEL org.opencontainers.image.description="Verwaltungssystem für Vermieter mit OIDC-Integration"
-LABEL org.opencontainers.image.vendor="tabacha"
-LABEL org.opencontainers.image.licenses="MIT"
+# Gemeinsame Basis: nur was zur Laufzeit gebraucht wird
+FROM python:3.14-slim AS base
 
 # Non-root user erstellen für Sicherheit
 RUN groupadd --gid 1000 app && \
-    useradd --uid 1000 --gid app --shell /bin/bash --create-home app
+    useradd --uid 1000 --gid app --shell /bin/bash --create-home app && \
+    install -d -o app -g app /app
 
-# Arbeitsverzeichnis erstellen
-WORKDIR /app
-
-# System-Dependencies installieren (mit Cache-Mount für bessere Performance)
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    libc-dev \
-    libffi-dev \
-    libxml2-dev \
-    libxslt-dev \
-    libcairo2-dev \
-    libpango1.0-dev \
-    libgdk-pixbuf-xlib-2.0-dev \
-    libgirepository1.0-dev \
+# Laufzeit-Bibliotheken: libmariadb für mysqlclient, Pango/HarfBuzz und Schriften für WeasyPrint,
+# curl für den Gesundheitscheck
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    default-libmysqlclient-dev \
-    default-mysql-client \
-    mariadb-client-compat \
-    pkg-config \
-    gettext \
-    fonts-noto-color-emoji
-
-# Requirements kopieren und installieren (vor App-Code für besseres Caching)
-COPY requirements.txt .
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --upgrade pip && \
-    pip install -r requirements.txt
+    fonts-noto-color-emoji \
+    libharfbuzz-subset0 \
+    libmariadb3 \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 && \
+    rm -rf /var/lib/apt/lists/*
 
 # Production-Settings
 ENV DEBUG=False
 ENV USE_OIDC_ONLY=True
 ENV DJANGO_SETTINGS_MODULE=librelandlord.settings
+ENV PATH=/opt/venv/bin:$PATH
+
+WORKDIR /app
+
+# Build-Stage: Compiler und Entwicklungspakete bleiben hier und landen nicht im fertigen Image
+FROM base AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-libmysqlclient-dev \
+    gcc \
+    gettext \
+    libc-dev \
+    pkg-config
+
+# Requirements kopieren und installieren (vor App-Code für besseres Caching)
+COPY requirements.txt /tmp/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venv && \
+    pip install -r /tmp/requirements.txt
 
 # App-Code kopieren (nach pip install für besseres Caching)
 COPY librelandlord/ ./
@@ -70,9 +64,25 @@ COPY librelandlord/ ./
 COPY --from=fontawesome-builder /build/librelandlord/bill/static/bill/css/all.min.css ./bill/static/bill/css/
 COPY --from=fontawesome-builder /build/librelandlord/bill/static/bill/webfonts/ ./bill/static/bill/webfonts/
 
-# Entrypoint-Script kopieren
-COPY docker-entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Übersetzungen kompilieren, statische Dateien sammeln und komprimieren
+# SECRET_KEY hier ist nur ein Platzhalter für den Build und landet nicht im Image-Environment
+RUN export SECRET_KEY=build-only-placeholder && \
+    python manage.py compilemessages && \
+    python manage.py collectstatic --noinput && \
+    python manage.py compress --force
+
+# Production-Stage
+FROM base
+
+# Metadata für Container Registry
+LABEL org.opencontainers.image.title="LibreLandlord"
+LABEL org.opencontainers.image.description="Verwaltungssystem für Vermieter mit OIDC-Integration"
+LABEL org.opencontainers.image.vendor="tabacha"
+LABEL org.opencontainers.image.licenses="MIT"
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder --chown=app:app /app /app
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 
 # OIDC-Konfiguration (über Runtime-Umgebungsvariablen)
 # Diese Werte werden zur Laufzeit über docker-compose gesetzt:
@@ -82,18 +92,8 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 # - OIDC_CLIENT_SECRET (NUR zur Laufzeit!)
 # - ALLOWED_HOSTS
 
-# Ownership der App-Dateien setzen
-RUN chown -R app:app /app
-
 # Zu non-root user wechseln
 USER app
-
-# Übersetzungen kompilieren, statische Dateien sammeln und komprimieren
-# SECRET_KEY hier ist nur ein Platzhalter für den Build und landet nicht im Image-Environment
-RUN export SECRET_KEY=build-only-placeholder && \
-    python manage.py compilemessages && \
-    python manage.py collectstatic --noinput && \
-    python manage.py compress --force
 
 # Port freigeben
 EXPOSE 8000

@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_http_methods
 import decimal
 
-from ...models import Bill, AccountPeriod, Renter
+from ...models import AccountPeriod, Renter
 from .common import render_calculation_error, render_not_found_error
 
 
@@ -56,11 +56,13 @@ def tax_overview(request, billing_year: int):
         # {vacancy_key: {apartment_name, period_start, period_end, bills: [...], total}}
         vacancies = {}
 
-        # Alle Bills für die AccountPeriods holen (nur die für Steuerübersicht markierten)
-        all_bills = Bill.objects.filter(
-            account_period__in=account_periods,
-            show_in_tax_overview=True
-        ).select_related('cost_center', 'account_period').order_by('bill_date')
+        # Alle Bills für die AccountPeriods holen, inklusive dynamischer Rechnungen
+        all_bills_including_hidden = sorted(
+            (bill for account_period in account_periods for bill in account_period.get_all_bills()),
+            key=lambda bill: bill.bill_date
+        )
+        # Nur die für die Steuerübersicht markierten
+        all_bills = [bill for bill in all_bills_including_hidden if bill.show_in_tax_overview]
 
         for bill in all_bills:
             cost_center = bill.cost_center
@@ -119,7 +121,7 @@ def tax_overview(request, billing_year: int):
                     is_vacancy = True
 
                 # Bill in der House-Struktur speichern/aktualisieren
-                bill_id = bill.id
+                bill_id = bill.key
                 if bill_id not in houses[house_key]['bills']:
                     houses[house_key]['bills'][bill_id] = {
                         'bill': bill,
@@ -176,11 +178,6 @@ def tax_overview(request, billing_year: int):
             houses[house_key]['bills'] = bills_list
 
         # Für jeden Leerstand auch die nicht steuerrelevanten Bills hinzufügen (ausgegraut)
-        # Hole alle Bills (auch show_in_tax_overview=False)
-        all_bills_including_hidden = Bill.objects.filter(
-            account_period__in=account_periods
-        ).select_related('cost_center', 'account_period').order_by('bill_date')
-
         for vacancy_key, vacancy_data in vacancies.items():
             apartment_id = int(vacancy_key.split('|')[0])
             period_start = vacancy_data['period_start']
@@ -188,7 +185,7 @@ def tax_overview(request, billing_year: int):
 
             for bill in all_bills_including_hidden:
                 # Nur Bills die nicht schon erfasst sind
-                if bill.id in vacancy_data['bills']:
+                if bill.key in vacancy_data['bills']:
                     continue
 
                 cost_center = bill.cost_center
@@ -221,7 +218,7 @@ def tax_overview(request, billing_year: int):
                     percentage = contrib_result.percentage
                     euro_anteil = decimal.Decimal(str((percentage / 100) * float(bill.value)))
 
-                    vacancy_data['bills'][bill.id] = {
+                    vacancy_data['bills'][bill.key] = {
                         'bill': bill,
                         'amount': euro_anteil,
                         'percentage': percentage,

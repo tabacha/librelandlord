@@ -14,7 +14,8 @@
         <tr>
             <td>{{ bill.bill_date|date:"d.m.Y" }}</td>
             <td class="number-cell">{{ bill.bill_number }}</td>
-            <td>{{ bill.text }}{% if PAPERLESS_BASE_URL %}
+            <td>{{ bill.text }}{% if bill.dynamic_key %}
+                <br><small>{{ bill.dynamic_description }}</small>{% elif PAPERLESS_BASE_URL %}
                 {% if bill.paperless_id %}
                 <a href="{{ PAPERLESS_BASE_URL }}/documents/{{ bill.paperless_id }}/details"
                    target="_blank"

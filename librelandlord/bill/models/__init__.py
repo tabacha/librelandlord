@@ -9,6 +9,7 @@ from .consumption_calc import ConsumptionCalc, ConsumptionCalcArgument
 from .cost_center_bill_entry import CostCenterBillEntry
 from .cost_center_contribution import CostCenterContribution
 from .cost_center import CostCenter
+from .dynamic_bill_rule import DynamicBillRule
 from .heating_info import HeatingInfo
 from .heating_info_template import HeatingInfoTemplate
 from .landlord import Landlord

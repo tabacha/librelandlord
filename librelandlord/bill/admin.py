@@ -370,6 +370,19 @@ class BillAdmin(admin.ModelAdmin):
 admin.site.register(models.Bill, BillAdmin)
 
 
+class DynamicBillRuleAdmin(admin.ModelAdmin):
+    list_display = ('text', 'source_contribution', 'target_cost_center',
+                    'first_billing_year', 'last_billing_year', 'show_in_tax_overview')
+    list_filter = ['target_cost_center']
+    search_fields = ['text', 'target_cost_center__text', 'source_contribution__special_designation']
+    autocomplete_fields = ['target_cost_center']
+    list_select_related = ['target_cost_center', 'source_contribution__cost_center',
+                           'source_contribution__apartment']
+
+
+admin.site.register(models.DynamicBillRule, DynamicBillRuleAdmin)
+
+
 class CostCenterContributionInline(admin.TabularInline):
     """Inline für CostCenterContribution im CostCenter Admin"""
     model = models.CostCenterContribution
